@@ -6,10 +6,9 @@ WIDTH, HEIGHT = 400, 300
 FONT_SIZE = 20
 LINE_HEIGHT = FONT_SIZE + 4
 screen = pygame.display.set_mode((WIDTH, HEIGHT))
-pygame.display.set_caption("Nested Menu Example")
+pygame.display.set_caption("E-Ink Menu")
 font = pygame.font.SysFont(None, FONT_SIZE)
 
-# --- utils.py section (core mechanics) ---
 class MenuItem:
     def __init__(self, text, action=None, submenu=None):
         self.text = text
@@ -31,6 +30,7 @@ class Menu:
     def select(self):
         item = self.items[self.selected_index]
         if item.submenu:
+            item.submenu.parent = self
             return item.submenu
         elif item.action:
             item.action()
@@ -66,20 +66,18 @@ def render_menu(menu, surface):
         y += 5
     pygame.display.flip()
 
-# --- End of utils.py section ---
-
-# --- Application actions ---
-def open_book(book_title):
-    global current_menu
-    content = f"This is a test content for {book_title}. " * 10
-    lines = []
-    for paragraph in content.splitlines():
-        lines.extend(wrap_text(paragraph, font, WIDTH - 20))
-    page_lines = lines[:(HEIGHT // LINE_HEIGHT) - 1]
+def display_page(title, content):
+    words = content.split(' ')
+    lines = wrap_text(' '.join(words), font, WIDTH - 20)
+    max_lines = HEIGHT // LINE_HEIGHT - 1
+    page_lines = lines[:max_lines]
     running_page = True
     while running_page:
         screen.fill((255, 255, 255))
         y = 10
+        title_surf = font.render(title, True, (0,0,0))
+        screen.blit(title_surf, (10, y))
+        y += LINE_HEIGHT + 5
         for line in page_lines:
             text_surf = font.render(line, True, (0, 0, 0))
             screen.blit(text_surf, (10, y))
@@ -93,22 +91,20 @@ def open_book(book_title):
                 if event.key == pygame.K_RETURN or event.key == pygame.K_ESCAPE:
                     running_page = False
 
-# --- Nested menu setup ---
-books = ["The Brave Cloud", "Fine Pupils", "A Veritable Thought"]
-book_menu_items = [MenuItem(title, action=lambda t=title: open_book(t)) for title in books]
+books = ["The Hobbit", "1984", "Brave New World"]
+book_menu_items = [MenuItem(title, action=lambda t=title: display_page(t, f"This is test content for the book {t}. " * 10)) for title in books]
 book_menu = Menu(book_menu_items)
-
+settings_items = [
+    MenuItem("Font Size", action=lambda: display_page(f"Settings", "Font size: {FONT_SIZE}.\nChange")),
+    MenuItem("Theme", action=lambda: display_page("Settings", "Theme selection."))]
+settings_menu = Menu(settings_items)
 main_menu_items = [
     MenuItem("Open a Book", submenu=book_menu),
-    MenuItem("Settings", action=lambda: print("Settings opened")),
-    MenuItem("About", action=lambda: print("About selected")),
-    MenuItem("Exit", action=lambda: exit())
-]
+    MenuItem("Settings", submenu=settings_menu),
+    MenuItem("About", action=lambda: display_page("About", "This menu was created in Pygame.")),
+    MenuItem("Exit", action=lambda: exit())]
 main_menu = Menu(main_menu_items)
-
 current_menu = main_menu
-
-# --- Main loop ---
 running = True
 while running:
     render_menu(current_menu, screen)
@@ -127,5 +123,5 @@ while running:
             elif event.key == pygame.K_ESCAPE:
                 if current_menu.parent:
                     current_menu = current_menu.parent
-
 pygame.quit()
+
